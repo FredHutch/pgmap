@@ -1,12 +1,23 @@
 import argparse
 import os
 import sys
+from itertools import repeat
 
 from pgmap.counter import counter
-from pgmap.io import barcode_reader, library_reader, counts_writer, quality_control_statistics_writer
-from pgmap.trimming import read_trimmer
+from pgmap.io import (
+    barcode_reader,
+    counts_writer,
+    fastx_reader,
+    library_reader,
+    quality_control_statistics_writer,
+)
 from pgmap.model.trim_coordinate import TrimCoordinate
-from pgmap.model.trim_strategy import TrimStrategy, DEFAULT_TWO_READ_TRIM_STRATEGY, DEFAULT_THREE_READ_TRIM_STRATEGY
+from pgmap.model.trim_strategy import (
+    DEFAULT_THREE_READ_TRIM_STRATEGY,
+    DEFAULT_TWO_READ_TRIM_STRATEGY,
+    TrimStrategy,
+)
+from pgmap.trimming import read_trimmer
 from pgmap.util import reverse_complement
 
 TWO_READ_STRATEGY = "two-read"
@@ -18,9 +29,15 @@ def main():
 
 
 def get_counts(args: argparse.Namespace):
-    barcodes = barcode_reader.read_barcodes(args.barcodes)
+    trim_strategy = args.trim_strategy
 
-    if args.barcode_revcomp:
+    if args.barcodes:
+        barcodes = barcode_reader.read_barcodes(args.barcodes)
+    else:
+        barcodes = {"A": "total"} # fake barcodes when user does not pass in barcodes
+        trim_strategy = TrimStrategy(trim_strategy.gRNA1, trim_strategy.gRNA2, TrimCoordinate(len(args.fastq), 0, 1)) # create a fake trim coordinate
+
+    if args.barcodes and args.barcode_revcomp:
         barcodes = {reverse_complement.revcomp(barcode): sample_id for barcode, sample_id in barcodes.items()}
 
     _, _, gRNA_mappings, id_mapping = library_reader.read_paired_guide_library_annotation(
@@ -34,7 +51,12 @@ def get_counts(args: argparse.Namespace):
         gRNA_mappings = {gRNA1: set(map(reverse_complement.revcomp, gRNA2s)) for gRNA1, gRNA2s in gRNA_mappings.items()}
         id_mapping = {(gRNA1, reverse_complement.revcomp(gRNA2)): id for (gRNA1, gRNA2), id in id_mapping.items()}
 
-    candidate_reads = read_trimmer.trim(args.fastq, args.trim_strategy)
+    sequence_iterables = list(map(fastx_reader.read_fastq, args.fastq))
+
+    if not args.barcodes:
+        sequence_iterables.append(repeat("A")) # add a fake barcode iterator
+
+    candidate_reads = read_trimmer.trim_from_iterables(sequence_iterables, trim_strategy)
 
     if args.quality_control:
         paired_guide_counts, qc_stats = counter.get_counts_and_qc_stats(
@@ -62,8 +84,8 @@ def _parse_args(args: list[str]) -> argparse.Namespace:
     parser.add_argument("--gRNA2-revcomp", action="store_true", required=False,
                         help="Use the reverse complement of the library gRNA2 sequences when determining alignment.")
     # TODO support no barcodes?
-    parser.add_argument("-b", "--barcodes", required=True, type=_check_file_exists,
-                        help="File containing sample barcodes including the barcode sequence and the sample id.")
+    parser.add_argument("-b", "--barcodes", type=_check_file_exists,
+                        help="File containing sample barcodes including the barcode sequence and the sample id. If not included then assume all reads belong to one sample.")
     parser.add_argument("--barcode-revcomp", action="store_true", required=False,
                         help="Use the reverse complement of the barcode sequences when determining alignment.")
     # TODO check can write to this path?
@@ -73,7 +95,7 @@ def _parse_args(args: list[str]) -> argparse.Namespace:
                         help="Quality control file path to populate with metadata and aggregate statistics about the data. If not provided quality control statistics will not be computed.")
     parser.add_argument("--trim-strategy", required=True, type=_check_trim_strategy,
                         help="The trim strategy used to extract guides and barcodes. " +
-                             "A custom trim strategy should be formatted as as comma separate list of trim coordinates for gRNA1, gRNA2, and the barcode. " +
+                             "A custom trim strategy should be formatted as as comma separate list of trim coordinates for gRNA1, gRNA2, and optionally the sample barcode. " +
                              "Each trim coordinate should contain three zero indexed integers giving the file index relative to the order provided in --fastq, " +
                              "the inclusive start index of the trim, and the exclusive end index of the trim. " +
                              "The indices within the trim coordinate should be separated by colon. " +
@@ -138,9 +160,13 @@ def _check_trim_strategy(serialized_trim_strategy: str) -> TrimStrategy:
     else:
         serialized_trim_coordinates = serialized_trim_strategy.strip().split(',')
 
-        if len(serialized_trim_coordinates) != 3:
+        if len(serialized_trim_coordinates) not in {2, 3}:
             raise ValueError(
-                f"Trim strategy {serialized_trim_strategy} must provide three coordinates but had {len(serialized_trim_coordinates)} coordinates instead")
+                f"Trim strategy {serialized_trim_strategy} must provide two or three coordinates but had {len(serialized_trim_coordinates)} coordinates instead")
+
+        # if length 2, then the barcode trimming is assumed not to be passed in so we'll add a fake one
+        if len(serialized_trim_coordinates) == 2:
+            serialized_trim_coordinates.append("0:0:0") # this will should not be read. values don't matter
 
         gRNA1_trim_coord, gRNA2_trim_coord, barcode_trim_coord = tuple(
             map(_check_trim_coordinate, serialized_trim_coordinates))

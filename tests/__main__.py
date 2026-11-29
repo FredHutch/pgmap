@@ -628,9 +628,6 @@ class TestPgmap(unittest.TestCase):
         file_counts = self.load_counts_from_output_file(
             self.test_output_path, barcodes)
 
-        lte_count = 0
-        total_count = len(paired_guide_counts)
-
         for k in paired_guide_counts:
             self.assertEqual(file_counts[k], paired_guide_counts[k])
 
@@ -710,15 +707,15 @@ class TestPgmap(unittest.TestCase):
         self.assertEqual(qc_output["barcode_distance_variance"],
                          qc_stats.barcode_distance_variance)
 
-    def test_reverse_compliment_all_inputs(self):
-        args = cli._parse_args(["--fastq", THREE_READ_R1_PATH, THREE_READ_I1_PATH,
+    def test_reverse_complement_all_inputs(self):
+        args = cli._parse_args(["--fastq", THREE_READ_R1_PATH, THREE_READ_I1_PATH, THREE_READ_I2_PATH,
                                 "--library", PGPEN_ANNOTATION_REVCOMP_PATH,
                                 "--gRNA1-revcomp",
                                 "--gRNA2-revcomp",
                                 "--barcodes", THREE_READ_BARCODES_REVCOMP_PATH,
                                 "--barcode-revcomp",
                                 "--output", self.test_output_path,
-                                "--trim-strategy", "two-read"])
+                                "--trim-strategy", "three-read"])
         cli.get_counts(args)
 
         self.assertTrue(os.path.exists(self.test_output_path))
@@ -728,8 +725,8 @@ class TestPgmap(unittest.TestCase):
         gRNA1s, gRNA2s, gRNA_mappings, id_mapping = library_reader.read_paired_guide_library_annotation(
             PGPEN_ANNOTATION_PATH)
 
-        candidate_reads = read_trimmer.two_read_trim(
-            THREE_READ_R1_PATH, THREE_READ_I1_PATH)
+        candidate_reads = read_trimmer.three_read_trim(
+            THREE_READ_R1_PATH, THREE_READ_I1_PATH, THREE_READ_I2_PATH)
 
         paired_guide_counts = counter.get_counts(
             candidate_reads, gRNA_mappings, barcodes)
@@ -737,8 +734,8 @@ class TestPgmap(unittest.TestCase):
         file_counts = self.load_counts_from_output_file(
             self.test_output_path, barcodes)
 
-        lte_count = 0
-        total_count = len(paired_guide_counts)
+        self.assertGreater(len(file_counts), 0)
+        self.assertEqual(len(file_counts), len(paired_guide_counts))
 
         for k in paired_guide_counts:
             self.assertEqual(file_counts[k], paired_guide_counts[k])
@@ -764,7 +761,8 @@ class TestPgmap(unittest.TestCase):
 
                     count = int(row[j])
 
-                    counts[(gRNA1, gRNA2, barcode)] += count
+                    if count: # don't store counts of zero in a counter
+                        counts[(gRNA1, gRNA2, barcode)] += count
 
             return counts
 

@@ -28,9 +28,11 @@ def get_counts(args: argparse.Namespace):
 
     if args.gRNA1_revcomp:
         gRNA_mappings = {reverse_complement.revcomp(gRNA1): gRNA2s for gRNA1, gRNA2s in gRNA_mappings.items()}
+        id_mapping = {(reverse_complement.revcomp(gRNA1), gRNA2): id for (gRNA1, gRNA2), id in id_mapping.items()}
 
     if args.gRNA2_revcomp:
         gRNA_mappings = {gRNA1: set(map(reverse_complement.revcomp, gRNA2s)) for gRNA1, gRNA2s in gRNA_mappings.items()}
+        id_mapping = {(gRNA1, reverse_complement.revcomp(gRNA2)): id for (gRNA1, gRNA2), id in id_mapping.items()}
 
     candidate_reads = read_trimmer.trim(args.fastq, args.trim_strategy)
 

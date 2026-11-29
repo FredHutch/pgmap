@@ -46,9 +46,15 @@ def _parse_args(args: list[str]) -> argparse.Namespace:
                         help="Fastq files to count from, separated by space. Can optionally be gzipped. The order of these files corresponds to their index for the trim strategy.")
     parser.add_argument("-l", "--library", required=True, type=_check_file_exists,
                         help="File containing annotated pgRNA information including the pgRNA id and both guide sequences.")
+    parser.add_argument("--gRNA1-revcomp", required=False,
+                        help="Use the reverse compliment of the libary gRNA1 sequences.")
+    parser.add_argument("--gRNA2-revcomp", required=False,
+                        help="Use the reverse compliment of the libary gRNA2 sequences.")
     # TODO support no barcodes?
     parser.add_argument("-b", "--barcodes", required=True, type=_check_file_exists,
                         help="File containing sample barcodes including the barcode sequence and the sample id.")
+    parser.add_argument("--barcode-revcomp", required=False,
+                        help="Use the reverse compliment of the barcode sequences.")
     # TODO check can write to this path?
     parser.add_argument("-o", "--output", required=False,
                         help="Output file path to populate with the counts for each paired guide and sample. If not provided the counts will be output in STDOUT.")

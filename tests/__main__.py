@@ -740,6 +740,43 @@ class TestPgmap(unittest.TestCase):
         for k in paired_guide_counts:
             self.assertEqual(file_counts[k], paired_guide_counts[k])
 
+    def test_no_barcodes(self):
+        args = cli._parse_args(["--fastq", THREE_READ_R1_PATH, THREE_READ_I1_PATH,
+                                "--library", PGPEN_ANNOTATION_PATH,
+                                "--output", self.test_output_path,
+                                "--trim-strategy", "three-read"])
+        cli.get_counts(args)
+
+        self.assertTrue(os.path.exists(self.test_output_path))
+
+        barcodes = barcode_reader.read_barcodes(THREE_READ_BARCODES_PATH)
+
+        gRNA1s, gRNA2s, gRNA_mappings, id_mapping = library_reader.read_paired_guide_library_annotation(
+            PGPEN_ANNOTATION_PATH)
+
+        candidate_reads = read_trimmer.three_read_trim(
+            THREE_READ_R1_PATH, THREE_READ_I1_PATH, THREE_READ_I2_PATH)
+
+        paired_guide_counts = counter.get_counts(
+            candidate_reads, gRNA_mappings, barcodes)
+
+        grouped_paired_guide_counts = Counter()
+
+        for ((gRNA1, gRNA2, barcode), count) in paired_guide_counts.items():
+            if count:
+                grouped_paired_guide_counts[(gRNA1, gRNA2, "X")] += count
+
+        file_counts = self.load_counts_from_output_file(
+            self.test_output_path, {"X": "total"})
+
+        self.assertGreater(len(file_counts), 0)
+        self.assertGreaterEqual(len(file_counts), len(grouped_paired_guide_counts)) # not going to be equal as some barcodes can be rejected for errors
+
+        for k in paired_guide_counts:
+            self.assertGreaterEqual(file_counts[k], grouped_paired_guide_counts[k])
+
+    # TODO should we test if there are no barcodes but a trim strategy is passed in for it? or is that an okay behavior to just ignore the third trim
+
     def load_counts_from_output_file(self, output_path: str, barcodes: dict[str, str]) -> Counter[tuple[str, str, str]]:
         with open(output_path, 'r') as file:
             tsv_reader = csv.reader(file, delimiter='\t')

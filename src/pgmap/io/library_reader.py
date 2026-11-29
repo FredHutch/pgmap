@@ -45,7 +45,7 @@ def read_paired_guide_library_annotation(annotation_path: str) -> tuple[set[str]
         gRNA1s (set[str]): The set of all gRNA1 sequences.
         gRNA2s (set[str]): The set of all gRNA2 sequences.
         gRNA_mappings (dict[str, set[str]]): A mapping from each gRNA1 to a set of all of it's paired gRNA2s.
-        id_mapping (dict[str, str]): A mapping from each paired (gRNA1, gRNA2) to the annotation id name.
+        id_mapping (dict[tuple[str, str], str]): A mapping from each paired (gRNA1, gRNA2) to the annotation id name.
     """
     gRNA1s = set()
     gRNA2s = set()

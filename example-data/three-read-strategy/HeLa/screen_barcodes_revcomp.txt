@@ -1,0 +1,6 @@
+TACAAG	sample1
+GTAGCC	sample2
+AAGCTA	sample3
+CTGATC	sample4
+TCAAGT	sample5
+ATTGGC	sample6

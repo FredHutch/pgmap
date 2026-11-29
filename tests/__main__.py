@@ -20,12 +20,14 @@ THREE_READ_R1_PATH = "example-data/three-read-strategy/HeLa/PP_pgRNA_HeLa_S1_R1_
 THREE_READ_I1_PATH = "example-data/three-read-strategy/HeLa/PP_pgRNA_HeLa_S1_I1_001_Sampled10k.fastq.gz"
 THREE_READ_I2_PATH = "example-data/three-read-strategy/HeLa/PP_pgRNA_HeLa_S1_I2_001_Sampled10k.fastq.gz"
 THREE_READ_BARCODES_PATH = "example-data/three-read-strategy/HeLa/screen_barcodes.txt"
+THREE_READ_BARCODES_REVCOMP_PATH = "example-data/three-read-strategy/HeLa/screen_barcodes_revcomp.txt"
 
 TWO_READ_R1_PATH = "example-data/two-read-strategy/240123_VH01189_224_AAFGFNYM5/Undetermined_S0_R1_001_Sampled10k.fastq.gz"
 TWO_READ_I1_PATH = "example-data/two-read-strategy/240123_VH01189_224_AAFGFNYM5/Undetermined_S0_I1_001_Sampled10k.fastq.gz"
 TWO_READ_BARCODES_PATH = "example-data/two-read-strategy/240123_VH01189_224_AAFGFNYM5/barcode_ref_file_revcomp.txt"
 
 PGPEN_ANNOTATION_PATH = "example-data/pgPEN-library/paralog_pgRNA_annotations.txt"
+PGPEN_ANNOTATION_REVCOMP_PATH = "example-data/pgPEN-library/paralog_pgRNA_annotations_revcomp.txt"
 
 INVALID_FILE_PATH = "file-does-not-exist"
 
@@ -707,6 +709,39 @@ class TestPgmap(unittest.TestCase):
                          qc_stats.gRNA2_distance_variance)
         self.assertEqual(qc_output["barcode_distance_variance"],
                          qc_stats.barcode_distance_variance)
+
+    def test_reverse_compliment_all_inputs(self):
+        args = cli._parse_args(["--fastq", THREE_READ_R1_PATH, THREE_READ_I1_PATH,
+                                "--library", PGPEN_ANNOTATION_REVCOMP_PATH,
+                                "--gRNA1-revcomp",
+                                "--gRNA2-revcomp",
+                                "--barcodes", THREE_READ_BARCODES_REVCOMP_PATH,
+                                "--barcode-revcomp",
+                                "--output", self.test_output_path,
+                                "--trim-strategy", "two-read"])
+        cli.get_counts(args)
+
+        self.assertTrue(os.path.exists(self.test_output_path))
+
+        barcodes = barcode_reader.read_barcodes(THREE_READ_BARCODES_PATH)
+
+        gRNA1s, gRNA2s, gRNA_mappings, id_mapping = library_reader.read_paired_guide_library_annotation(
+            PGPEN_ANNOTATION_PATH)
+
+        candidate_reads = read_trimmer.two_read_trim(
+            THREE_READ_R1_PATH, THREE_READ_I1_PATH)
+
+        paired_guide_counts = counter.get_counts(
+            candidate_reads, gRNA_mappings, barcodes)
+
+        file_counts = self.load_counts_from_output_file(
+            self.test_output_path, barcodes)
+
+        lte_count = 0
+        total_count = len(paired_guide_counts)
+
+        for k in paired_guide_counts:
+            self.assertEqual(file_counts[k], paired_guide_counts[k])
 
     def load_counts_from_output_file(self, output_path: str, barcodes: dict[str, str]) -> Counter[tuple[str, str, str]]:
         with open(output_path, 'r') as file:

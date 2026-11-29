@@ -7,6 +7,7 @@ from pgmap.io import barcode_reader, library_reader, counts_writer, quality_cont
 from pgmap.trimming import read_trimmer
 from pgmap.model.trim_coordinate import TrimCoordinate
 from pgmap.model.trim_strategy import TrimStrategy, DEFAULT_TWO_READ_TRIM_STRATEGY, DEFAULT_THREE_READ_TRIM_STRATEGY
+from pgmap.util import reverse_complement
 
 TWO_READ_STRATEGY = "two-read"
 THREE_READ_STRATEGY = "three-read"
@@ -18,10 +19,18 @@ def main():
 
 def get_counts(args: argparse.Namespace):
     barcodes = barcode_reader.read_barcodes(args.barcodes)
-    gRNA1s, gRNA2s, gRNA_mappings, id_mapping = library_reader.read_paired_guide_library_annotation(
+
+    if args.barcode_revcomp:
+        barcodes = {reverse_complement.revcomp(barcode): sample_id for barcode, sample_id in barcodes.items()}
+
+    _, _, gRNA_mappings, id_mapping = library_reader.read_paired_guide_library_annotation(
         args.library)
 
-    candidate_reads = None
+    if args.gRNA1_revcomp:
+        gRNA_mappings = {reverse_complement.revcomp(gRNA1): gRNA2s for gRNA1, gRNA2s in gRNA_mappings.items()}
+
+    if args.gRNA2_revcomp:
+        gRNA_mappings = {gRNA1: set(map(reverse_complement.revcomp, gRNA2s)) for gRNA1, gRNA2s in gRNA_mappings.items()}
 
     candidate_reads = read_trimmer.trim(args.fastq, args.trim_strategy)
 
@@ -46,15 +55,15 @@ def _parse_args(args: list[str]) -> argparse.Namespace:
                         help="Fastq files to count from, separated by space. Can optionally be gzipped. The order of these files corresponds to their index for the trim strategy.")
     parser.add_argument("-l", "--library", required=True, type=_check_file_exists,
                         help="File containing annotated pgRNA information including the pgRNA id and both guide sequences.")
-    parser.add_argument("--gRNA1-revcomp", required=False,
-                        help="Use the reverse compliment of the libary gRNA1 sequences.")
-    parser.add_argument("--gRNA2-revcomp", required=False,
-                        help="Use the reverse compliment of the libary gRNA2 sequences.")
+    parser.add_argument("--gRNA1-revcomp", action="store_true", required=False,
+                        help="Use the reverse complement of the library gRNA1 sequences when determining alignment.")
+    parser.add_argument("--gRNA2-revcomp", action="store_true", required=False,
+                        help="Use the reverse complement of the library gRNA2 sequences when determining alignment.")
     # TODO support no barcodes?
     parser.add_argument("-b", "--barcodes", required=True, type=_check_file_exists,
                         help="File containing sample barcodes including the barcode sequence and the sample id.")
-    parser.add_argument("--barcode-revcomp", required=False,
-                        help="Use the reverse compliment of the barcode sequences.")
+    parser.add_argument("--barcode-revcomp", action="store_true", required=False,
+                        help="Use the reverse complement of the barcode sequences when determining alignment.")
     # TODO check can write to this path?
     parser.add_argument("-o", "--output", required=False,
                         help="Output file path to populate with the counts for each paired guide and sample. If not provided the counts will be output in STDOUT.")

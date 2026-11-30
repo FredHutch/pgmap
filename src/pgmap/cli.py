@@ -68,7 +68,7 @@ def get_counts(args: argparse.Namespace):
             candidate_reads, gRNA_mappings, barcodes, gRNA1_error_tolerance=args.gRNA1_error, gRNA2_error_tolerance=args.gRNA2_error, barcode_error_tolerance=args.barcode_error)
 
     counts_writer.write_counts(
-        args.output, paired_guide_counts, barcodes, id_mapping)
+        args.output, paired_guide_counts, barcodes, id_mapping, gRNA1_revcomp=args.gRNA1_revcomp, gRNA2_revcomp=args.gRNA2_revcomp)
 
 
 def _parse_args(args: list[str]) -> argparse.Namespace:

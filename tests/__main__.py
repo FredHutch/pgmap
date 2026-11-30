@@ -1,20 +1,21 @@
-import unittest
 import argparse
 import csv
 import json
 import os
+import unittest
 import uuid
 from collections import Counter
 from importlib.metadata import version
 
-from pgmap.io import barcode_reader, fastx_reader, library_reader
-from pgmap.trimming import read_trimmer
-from pgmap.alignment import pairwise_aligner, grna_cached_aligner
+from pgmap import cli
+from pgmap.alignment import grna_cached_aligner, pairwise_aligner
 from pgmap.counter import counter
+from pgmap.io import barcode_reader, fastx_reader, library_reader
 from pgmap.model.paired_read import PairedRead
 from pgmap.model.trim_coordinate import TrimCoordinate
 from pgmap.model.trim_strategy import TrimStrategy
-from pgmap import cli
+from pgmap.trimming import read_trimmer
+from pgmap.util import reverse_complement
 
 THREE_READ_R1_PATH = "example-data/three-read-strategy/HeLa/PP_pgRNA_HeLa_S1_R1_001_Sampled10k.fastq.gz"
 THREE_READ_I1_PATH = "example-data/three-read-strategy/HeLa/PP_pgRNA_HeLa_S1_I1_001_Sampled10k.fastq.gz"
@@ -808,11 +809,18 @@ class TestPgmap(unittest.TestCase):
         file_counts = self.load_counts_from_output_file(
             self.test_output_path, barcodes)
 
-        self.assertGreater(len(file_counts), 0)
-        self.assertEqual(len(file_counts), len(paired_guide_counts))
+        # paired_guide_counts will be have normal sequences as keys while file counts has reverse complement
+        paired_guide_counts_revcomp = Counter()
 
-        for k in paired_guide_counts:
-            self.assertEqual(file_counts[k], paired_guide_counts[k])
+        for ((gRNA1, gRNA2, barcode), count) in paired_guide_counts.items():
+            if count:
+                paired_guide_counts_revcomp[(reverse_complement.revcomp(gRNA1), reverse_complement.revcomp(gRNA2), barcode)] += count
+
+        self.assertGreater(len(file_counts), 0)
+        self.assertEqual(len(file_counts), len(paired_guide_counts_revcomp))
+
+        for k in paired_guide_counts_revcomp:
+            self.assertEqual(file_counts[k], paired_guide_counts_revcomp[k])
 
     def test_no_barcodes(self):
         args = cli._parse_args(["--fastq", THREE_READ_R1_PATH, THREE_READ_I1_PATH,

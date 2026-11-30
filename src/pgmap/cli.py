@@ -85,7 +85,7 @@ def _parse_args(args: list[str]) -> argparse.Namespace:
                         help="Use the reverse complement of the library gRNA2 sequences when determining alignment.")
     # TODO support no barcodes?
     parser.add_argument("-b", "--barcodes", type=_check_file_exists, required=False,
-                        help="File containing sample barcodes including the barcode sequence and the sample id. If not included then assume all reads belong to one sample.")
+                        help="File containing sample barcodes including the barcode sequence and the sample id. If not included then we assume all reads in the fastqs belong to the same sample.")
     parser.add_argument("--barcode-revcomp", action="store_true", required=False,
                         help="Use the reverse complement of the barcode sequences when determining alignment.")
     # TODO check can write to this path?
@@ -99,6 +99,7 @@ def _parse_args(args: list[str]) -> argparse.Namespace:
                              "Each trim coordinate should contain three zero indexed integers giving the file index relative to the order provided in --fastq, " +
                              "the inclusive start index of the trim, and the exclusive end index of the trim. " +
                              "The indices within the trim coordinate should be separated by colon. " +
+                             "If a barcode file is not included, the barcode part of this strategy will be ignored. " +
                              "For convenience the options \"two-read\" and \"three-read\" map to default values \"0:0:20,1:1:21,1:160:166\" and \"0:0:20,1:1:21,2:0:6\" respectively. " +
                              "The two read strategy should have fastqs R1 and I1 in that order. " +
                              "The three read strategy should have fastqs R1, I1, and I2 in that order.")
@@ -107,7 +108,7 @@ def _parse_args(args: list[str]) -> argparse.Namespace:
     parser.add_argument("--gRNA2-error", required=False, default=1, type=_check_gRNA2_error,
                         help="The number of substituted base pairs to allow in gRNA2. Must be less than 3. Defaults to 1.")
     parser.add_argument("--barcode-error", required=False, default=1, type=_check_barcode_error,
-                        help="The number of insertions, deletions, and subsititions of base pairs to allow in the barcodes. Defaults to 1.")
+                        help="The number of insertions, deletions, and subsititions of base pairs to allow in the barcodes. Defaults to 1. If barcodes are not included, this will be ignored.")
     return parser.parse_args(args)
 
 

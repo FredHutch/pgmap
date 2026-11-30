@@ -141,6 +141,15 @@ class TestPgmap(unittest.TestCase):
         self.assertEqual(
             pairwise_aligner.edit_distance_score("ABC", "ABC"), 3)
 
+    def test_reverse_complement(self):
+        self.assertEqual(reverse_complement.revcomp("ACTG"), "CAGT")
+        self.assertEqual(reverse_complement.revcomp(""), "")
+        self.assertEqual(reverse_complement.revcomp("AAAAAA"), "TTTTTT")
+
+    def test_reverse_complement_error_with_unknown_base(self):
+        with self.assertRaises(ValueError):
+            reverse_complement.revcomp("AX")
+
     def test_grna_cached_aligner_error_tolerance_0(self):
         gRNAs = ["AAA"]
 

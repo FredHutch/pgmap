@@ -1,31 +1,34 @@
-import unittest
 import argparse
 import csv
 import json
 import os
+import unittest
 import uuid
 from collections import Counter
 from importlib.metadata import version
 
-from pgmap.io import barcode_reader, fastx_reader, library_reader
-from pgmap.trimming import read_trimmer
-from pgmap.alignment import pairwise_aligner, grna_cached_aligner
+from pgmap import cli
+from pgmap.alignment import grna_cached_aligner, pairwise_aligner
 from pgmap.counter import counter
+from pgmap.io import barcode_reader, fastx_reader, library_reader
 from pgmap.model.paired_read import PairedRead
 from pgmap.model.trim_coordinate import TrimCoordinate
 from pgmap.model.trim_strategy import TrimStrategy
-from pgmap import cli
+from pgmap.trimming import read_trimmer
+from pgmap.util import reverse_complement
 
 THREE_READ_R1_PATH = "example-data/three-read-strategy/HeLa/PP_pgRNA_HeLa_S1_R1_001_Sampled10k.fastq.gz"
 THREE_READ_I1_PATH = "example-data/three-read-strategy/HeLa/PP_pgRNA_HeLa_S1_I1_001_Sampled10k.fastq.gz"
 THREE_READ_I2_PATH = "example-data/three-read-strategy/HeLa/PP_pgRNA_HeLa_S1_I2_001_Sampled10k.fastq.gz"
 THREE_READ_BARCODES_PATH = "example-data/three-read-strategy/HeLa/screen_barcodes.txt"
+THREE_READ_BARCODES_REVCOMP_PATH = "example-data/three-read-strategy/HeLa/screen_barcodes_revcomp.txt"
 
 TWO_READ_R1_PATH = "example-data/two-read-strategy/240123_VH01189_224_AAFGFNYM5/Undetermined_S0_R1_001_Sampled10k.fastq.gz"
 TWO_READ_I1_PATH = "example-data/two-read-strategy/240123_VH01189_224_AAFGFNYM5/Undetermined_S0_I1_001_Sampled10k.fastq.gz"
-TWO_READ_BARCODES_PATH = "example-data/two-read-strategy/240123_VH01189_224_AAFGFNYM5/barcode_ref_file_revcomp.txt"
+TWO_READ_BARCODES_PATH = "example-data/two-read-strategy/240123_VH01189_224_AAFGFNYM5/barcode_ref_file.txt"
 
 PGPEN_ANNOTATION_PATH = "example-data/pgPEN-library/paralog_pgRNA_annotations.txt"
+PGPEN_ANNOTATION_REVCOMP_PATH = "example-data/pgPEN-library/paralog_pgRNA_annotations_revcomp.txt"
 
 INVALID_FILE_PATH = "file-does-not-exist"
 
@@ -137,6 +140,15 @@ class TestPgmap(unittest.TestCase):
             pairwise_aligner.edit_distance_score("ABC", "XXX"), 0)
         self.assertEqual(
             pairwise_aligner.edit_distance_score("ABC", "ABC"), 3)
+
+    def test_reverse_complement(self):
+        self.assertEqual(reverse_complement.revcomp("ACTG"), "CAGT")
+        self.assertEqual(reverse_complement.revcomp(""), "")
+        self.assertEqual(reverse_complement.revcomp("AAAAAA"), "TTTTTT")
+
+    def test_reverse_complement_error_with_unknown_base(self):
+        with self.assertRaises(ValueError):
+            reverse_complement.revcomp("AX")
 
     def test_grna_cached_aligner_error_tolerance_0(self):
         gRNAs = ["AAA"]
@@ -626,9 +638,6 @@ class TestPgmap(unittest.TestCase):
         file_counts = self.load_counts_from_output_file(
             self.test_output_path, barcodes)
 
-        lte_count = 0
-        total_count = len(paired_guide_counts)
-
         for k in paired_guide_counts:
             self.assertEqual(file_counts[k], paired_guide_counts[k])
 
@@ -665,10 +674,13 @@ class TestPgmap(unittest.TestCase):
         self.assertEqual(file_counts, paired_guide_counts)
         self.assertEqual(qc_output["input"]["fastq"], [
                          TWO_READ_R1_PATH, TWO_READ_I1_PATH])
+        self.assertFalse(qc_output["input"]["gRNA1_revcomp"])
+        self.assertFalse(qc_output["input"]["gRNA2_revcomp"])
         self.assertEqual(qc_output["input"]["library"],
                          PGPEN_ANNOTATION_PATH)
         self.assertEqual(qc_output["input"]["barcodes"],
                          TWO_READ_BARCODES_PATH)
+        self.assertFalse(qc_output["input"]["barcode_revcomp"])
         self.assertEqual(qc_output["input"]["output"],
                          self.test_output_path)
         self.assertEqual(qc_output["input"]["quality_control"],
@@ -708,6 +720,154 @@ class TestPgmap(unittest.TestCase):
         self.assertEqual(qc_output["barcode_distance_variance"],
                          qc_stats.barcode_distance_variance)
 
+    def test_quality_control_without_barcodes(self):
+        args = cli._parse_args(["--fastq", TWO_READ_R1_PATH, TWO_READ_I1_PATH,
+                                "--library", PGPEN_ANNOTATION_PATH,
+                                "--output", self.test_output_path,
+                                "--quality-control", self.test_qc_path,
+                                "--trim-strategy", "two-read",
+                                "--gRNA1-error", "0",
+                                "--gRNA2-error", "0"])
+        cli.get_counts(args)
+
+        self.assertTrue(os.path.exists(self.test_output_path))
+
+        barcodes = barcode_reader.read_barcodes(TWO_READ_BARCODES_PATH)
+
+        gRNA1s, gRNA2s, gRNA_mappings, id_mapping = library_reader.read_paired_guide_library_annotation(
+            PGPEN_ANNOTATION_PATH)
+
+        candidate_reads = read_trimmer.two_read_trim(
+            TWO_READ_R1_PATH, TWO_READ_I1_PATH)
+
+        # inflate barcode tolerance to match no barcode counts
+        _, qc_stats = counter.get_counts_and_qc_stats(
+            candidate_reads, gRNA_mappings, barcodes, gRNA1_error_tolerance=0, gRNA2_error_tolerance=0, barcode_error_tolerance=10)
+
+        qc_output = self.load_qc_output(self.test_qc_path)
+
+        self.assertNotIn("barcodes", qc_output["input"])
+        self.assertNotIn("barcode_revcomp", qc_output["input"])
+        self.assertNotIn("barcode_error", qc_output["input"])
+        self.assertNotIn("barcode_mismatch_rate", qc_output)
+        self.assertNotIn("barcode_distance_mean", qc_output)
+        self.assertNotIn("barcode_distance-variance", qc_output)
+
+        # in case names are changed
+        self.assertNotIn("barcode", str(qc_output))
+
+        self.assertEqual(qc_output["input"]["fastq"], [
+                         TWO_READ_R1_PATH, TWO_READ_I1_PATH])
+        self.assertEqual(qc_output["input"]["library"],
+                         PGPEN_ANNOTATION_PATH)
+        self.assertEqual(qc_output["input"]["output"],
+                         self.test_output_path)
+        self.assertEqual(qc_output["input"]["quality_control"],
+                         self.test_qc_path)
+        self.assertEqual(qc_output["input"]["trim_strategy"],
+                         [[0, 0, 20], [1, 1, 21]]) # even if we use the two-read strategy which has a barcode, the barcode component should be stripped off
+        self.assertEqual(qc_output["input"]["gRNA1_error"],
+                         0)
+        self.assertEqual(qc_output["input"]["gRNA2_error"],
+                         0)
+        self.assertEqual(qc_output["version"],
+                         version("pgmap"))
+        self.assertEqual(qc_output["total_reads"],
+                         qc_stats.total_reads)
+        self.assertEqual(qc_output["discard_rate"],
+                         qc_stats.discard_rate)
+        self.assertEqual(qc_output["gRNA1_mismatch_rate"],
+                         qc_stats.gRNA1_mismatch_rate)
+        self.assertEqual(qc_output["gRNA2_mismatch_rate"],
+                         qc_stats.gRNA2_mismatch_rate)
+        self.assertEqual(qc_output["estimated_recombination_rate"],
+                         qc_stats.estimated_recombination_rate)
+        self.assertEqual(qc_output["gRNA1_distance_mean"],
+                         qc_stats.gRNA1_distance_mean)
+        self.assertEqual(qc_output["gRNA2_distance_mean"],
+                         qc_stats.gRNA2_distance_mean)
+        self.assertEqual(qc_output["gRNA1_distance_variance"],
+                         qc_stats.gRNA1_distance_variance)
+        self.assertEqual(qc_output["gRNA2_distance_variance"],
+                         qc_stats.gRNA2_distance_variance)
+
+    def test_reverse_complement_all_inputs(self):
+        args = cli._parse_args(["--fastq", THREE_READ_R1_PATH, THREE_READ_I1_PATH, THREE_READ_I2_PATH,
+                                "--library", PGPEN_ANNOTATION_REVCOMP_PATH,
+                                "--gRNA1-revcomp",
+                                "--gRNA2-revcomp",
+                                "--barcodes", THREE_READ_BARCODES_REVCOMP_PATH,
+                                "--barcode-revcomp",
+                                "--output", self.test_output_path,
+                                "--trim-strategy", "three-read"])
+        cli.get_counts(args)
+
+        self.assertTrue(os.path.exists(self.test_output_path))
+
+        barcodes = barcode_reader.read_barcodes(THREE_READ_BARCODES_PATH)
+
+        gRNA1s, gRNA2s, gRNA_mappings, id_mapping = library_reader.read_paired_guide_library_annotation(
+            PGPEN_ANNOTATION_PATH)
+
+        candidate_reads = read_trimmer.three_read_trim(
+            THREE_READ_R1_PATH, THREE_READ_I1_PATH, THREE_READ_I2_PATH)
+
+        paired_guide_counts = counter.get_counts(
+            candidate_reads, gRNA_mappings, barcodes)
+
+        file_counts = self.load_counts_from_output_file(
+            self.test_output_path, barcodes)
+
+        # paired_guide_counts will be have normal sequences as keys while file counts has reverse complement
+        paired_guide_counts_revcomp = Counter()
+
+        for ((gRNA1, gRNA2, barcode), count) in paired_guide_counts.items():
+            if count:
+                paired_guide_counts_revcomp[(reverse_complement.revcomp(gRNA1), reverse_complement.revcomp(gRNA2), barcode)] += count
+
+        self.assertGreater(len(file_counts), 0)
+        self.assertEqual(len(file_counts), len(paired_guide_counts_revcomp))
+
+        for k in paired_guide_counts_revcomp:
+            self.assertEqual(file_counts[k], paired_guide_counts_revcomp[k])
+
+    def test_no_barcodes(self):
+        args = cli._parse_args(["--fastq", THREE_READ_R1_PATH, THREE_READ_I1_PATH,
+                                "--library", PGPEN_ANNOTATION_PATH,
+                                "--output", self.test_output_path,
+                                "--trim-strategy", "three-read"])
+        cli.get_counts(args)
+
+        self.assertTrue(os.path.exists(self.test_output_path))
+
+        barcodes = barcode_reader.read_barcodes(THREE_READ_BARCODES_PATH)
+
+        gRNA1s, gRNA2s, gRNA_mappings, id_mapping = library_reader.read_paired_guide_library_annotation(
+            PGPEN_ANNOTATION_PATH)
+
+        candidate_reads = read_trimmer.three_read_trim(
+            THREE_READ_R1_PATH, THREE_READ_I1_PATH, THREE_READ_I2_PATH)
+
+        paired_guide_counts = counter.get_counts(
+            candidate_reads, gRNA_mappings, barcodes)
+
+        grouped_paired_guide_counts = Counter()
+
+        for ((gRNA1, gRNA2, barcode), count) in paired_guide_counts.items():
+            if count:
+                grouped_paired_guide_counts[(gRNA1, gRNA2, "X")] += count
+
+        file_counts = self.load_counts_from_output_file(
+            self.test_output_path, {"X": "count"})
+
+        self.assertGreater(len(file_counts), 0)
+        self.assertGreaterEqual(len(file_counts), len(grouped_paired_guide_counts)) # not going to be equal as some barcodes can be rejected for errors
+
+        for k in paired_guide_counts:
+            self.assertGreaterEqual(file_counts[k], grouped_paired_guide_counts[k])
+
+    # TODO should we test if there are no barcodes but a trim strategy is passed in for it? or is that an okay behavior to just ignore the third trim
+
     def load_counts_from_output_file(self, output_path: str, barcodes: dict[str, str]) -> Counter[tuple[str, str, str]]:
         with open(output_path, 'r') as file:
             tsv_reader = csv.reader(file, delimiter='\t')
@@ -729,7 +889,8 @@ class TestPgmap(unittest.TestCase):
 
                     count = int(row[j])
 
-                    counts[(gRNA1, gRNA2, barcode)] += count
+                    if count: # don't store counts of zero in a counter
+                        counts[(gRNA1, gRNA2, barcode)] += count
 
             return counts
 

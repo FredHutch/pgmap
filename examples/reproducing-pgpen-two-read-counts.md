@@ -8,7 +8,7 @@ For this demonstration we have included fastq files, barcodes, and library annot
 
 The sequencing run for this screen produced two fastq files: `Undetermined_S0_R1_001_Sampled10k.fastq.gz` and `Undetermined_S0_I1_001_Sampled10k.fastq.gz`. For the purpose of this example, these files have been downsampled to ten thousand reads, but a real sequencing run can have billions of reads.
 
-We also need a barcode file which tells `pgmap` what barcodes correspond to which samples. For this example we provide the barcodes `barcode_ref_file_revcomp.txt` which map to five generic samples: `sample1`, `sample2`, ... `sample5`. In a real experiment the samples may correpond to different time points, treatments, cell lines, or any kind of variable.
+We also need a barcode file which tells `pgmap` what barcodes correspond to which samples. For this example we provide the barcodes `barcode_ref_file.txt` which map to five generic samples: `sample1`, `sample2`, ... `sample5`. In a real experiment the samples may correpond to different time points, treatments, cell lines, or any kind of variable.
 
 ### Sequencing Strategy
 
@@ -72,7 +72,7 @@ Putting this together in our command line interface we can run the following com
 pgmap --fastq example-data/two-read-strategy/240123_VH01189_224_AAFGFNYM5/Undetermined_S0_R1_001_Sampled10k.fastq.gz \
 example-data/two-read-strategy/240123_VH01189_224_AAFGFNYM5/Undetermined_S0_I1_001_Sampled10k.fastq.gz \
 --library example-data/pgPEN-library/paralog_pgRNA_annotations.txt \
---barcodes example-data/two-read-strategy/240123_VH01189_224_AAFGFNYM5/barcode_ref_file_revcomp.txt \
+barcodes example-data/two-read-strategy/240123_VH01189_224_AAFGFNYM5/barcode_ref_file.txt \
 --trim-strategy 0:0:20,1:1:21,1:160:166 \
 --gRNA1-error 1 \
 --gRNA2-error 1 \

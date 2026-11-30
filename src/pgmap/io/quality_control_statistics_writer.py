@@ -15,6 +15,7 @@ def write_quality_control_statistics(cli_args: argparse.Namespace, qc_stats: Qua
             del cli_args_dict["barcodes"]
             del cli_args_dict["barcode_error"]
             del cli_args_dict["barcode_revcomp"]
+            cli_args_dict["trim_strategy"] = cli_args_dict["trim_strategy"][:2]
 
             del qc_stats_dict["barcode_mismatch_rate"]
             del qc_stats_dict["barcode_distance_mean"]

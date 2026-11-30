@@ -765,7 +765,7 @@ class TestPgmap(unittest.TestCase):
         self.assertEqual(qc_output["input"]["quality_control"],
                          self.test_qc_path)
         self.assertEqual(qc_output["input"]["trim_strategy"],
-                         [[0, 0, 20], [1, 1, 21], [1, 160, 166]])
+                         [[0, 0, 20], [1, 1, 21]]) # even if we use the two-read strategy which has a barcode, the barcode component should be stripped off
         self.assertEqual(qc_output["input"]["gRNA1_error"],
                          0)
         self.assertEqual(qc_output["input"]["gRNA2_error"],

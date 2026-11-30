@@ -62,7 +62,7 @@ def get_counts(args: argparse.Namespace):
         paired_guide_counts, qc_stats = counter.get_counts_and_qc_stats(
             candidate_reads, gRNA_mappings, barcodes, gRNA1_error_tolerance=args.gRNA1_error, gRNA2_error_tolerance=args.gRNA2_error, barcode_error_tolerance=args.barcode_error)
 
-        quality_control_statistics_writer.write_quality_control_statistics(args, qc_stats)
+        quality_control_statistics_writer.write_quality_control_statistics(args, qc_stats, include_barcode_statistics=args.barcodes is not None)
     else:
         paired_guide_counts = counter.get_counts(
             candidate_reads, gRNA_mappings, barcodes, gRNA1_error_tolerance=args.gRNA1_error, gRNA2_error_tolerance=args.gRNA2_error, barcode_error_tolerance=args.barcode_error)
@@ -84,7 +84,7 @@ def _parse_args(args: list[str]) -> argparse.Namespace:
     parser.add_argument("--gRNA2-revcomp", action="store_true", required=False,
                         help="Use the reverse complement of the library gRNA2 sequences when determining alignment.")
     # TODO support no barcodes?
-    parser.add_argument("-b", "--barcodes", type=_check_file_exists,
+    parser.add_argument("-b", "--barcodes", type=_check_file_exists, required=False,
                         help="File containing sample barcodes including the barcode sequence and the sample id. If not included then assume all reads belong to one sample.")
     parser.add_argument("--barcode-revcomp", action="store_true", required=False,
                         help="Use the reverse complement of the barcode sequences when determining alignment.")

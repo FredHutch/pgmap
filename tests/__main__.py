@@ -664,10 +664,13 @@ class TestPgmap(unittest.TestCase):
         self.assertEqual(file_counts, paired_guide_counts)
         self.assertEqual(qc_output["input"]["fastq"], [
                          TWO_READ_R1_PATH, TWO_READ_I1_PATH])
+        self.assertFalse(qc_output["input"]["gRNA1_revcomp"])
+        self.assertFalse(qc_output["input"]["gRNA2_revcomp"])
         self.assertEqual(qc_output["input"]["library"],
                          PGPEN_ANNOTATION_PATH)
         self.assertEqual(qc_output["input"]["barcodes"],
                          TWO_READ_BARCODES_PATH)
+        self.assertFalse(qc_output["input"]["barcode_revcomp"])
         self.assertEqual(qc_output["input"]["output"],
                          self.test_output_path)
         self.assertEqual(qc_output["input"]["quality_control"],
@@ -706,6 +709,77 @@ class TestPgmap(unittest.TestCase):
                          qc_stats.gRNA2_distance_variance)
         self.assertEqual(qc_output["barcode_distance_variance"],
                          qc_stats.barcode_distance_variance)
+
+    def test_quality_control_without_barcodes(self):
+        args = cli._parse_args(["--fastq", TWO_READ_R1_PATH, TWO_READ_I1_PATH,
+                                "--library", PGPEN_ANNOTATION_PATH,
+                                "--output", self.test_output_path,
+                                "--quality-control", self.test_qc_path,
+                                "--trim-strategy", "two-read",
+                                "--gRNA1-error", "0",
+                                "--gRNA2-error", "0"])
+        cli.get_counts(args)
+
+        self.assertTrue(os.path.exists(self.test_output_path))
+
+        barcodes = barcode_reader.read_barcodes(TWO_READ_BARCODES_PATH)
+
+        gRNA1s, gRNA2s, gRNA_mappings, id_mapping = library_reader.read_paired_guide_library_annotation(
+            PGPEN_ANNOTATION_PATH)
+
+        candidate_reads = read_trimmer.two_read_trim(
+            TWO_READ_R1_PATH, TWO_READ_I1_PATH)
+
+        # inflate barcode tolerance to match no barcode counts
+        _, qc_stats = counter.get_counts_and_qc_stats(
+            candidate_reads, gRNA_mappings, barcodes, gRNA1_error_tolerance=0, gRNA2_error_tolerance=0, barcode_error_tolerance=10)
+
+        qc_output = self.load_qc_output(self.test_qc_path)
+
+        self.assertNotIn("barcodes", qc_output["input"])
+        self.assertNotIn("barcode_revcomp", qc_output["input"])
+        self.assertNotIn("barcode_error", qc_output["input"])
+        self.assertNotIn("barcode_mismatch_rate", qc_output)
+        self.assertNotIn("barcode_distance_mean", qc_output)
+        self.assertNotIn("barcode_distance-variance", qc_output)
+
+        # in case names are changed
+        self.assertNotIn("barcode", str(qc_output))
+
+        self.assertEqual(qc_output["input"]["fastq"], [
+                         TWO_READ_R1_PATH, TWO_READ_I1_PATH])
+        self.assertEqual(qc_output["input"]["library"],
+                         PGPEN_ANNOTATION_PATH)
+        self.assertEqual(qc_output["input"]["output"],
+                         self.test_output_path)
+        self.assertEqual(qc_output["input"]["quality_control"],
+                         self.test_qc_path)
+        self.assertEqual(qc_output["input"]["trim_strategy"],
+                         [[0, 0, 20], [1, 1, 21], [1, 160, 166]])
+        self.assertEqual(qc_output["input"]["gRNA1_error"],
+                         0)
+        self.assertEqual(qc_output["input"]["gRNA2_error"],
+                         0)
+        self.assertEqual(qc_output["version"],
+                         version("pgmap"))
+        self.assertEqual(qc_output["total_reads"],
+                         qc_stats.total_reads)
+        self.assertEqual(qc_output["discard_rate"],
+                         qc_stats.discard_rate)
+        self.assertEqual(qc_output["gRNA1_mismatch_rate"],
+                         qc_stats.gRNA1_mismatch_rate)
+        self.assertEqual(qc_output["gRNA2_mismatch_rate"],
+                         qc_stats.gRNA2_mismatch_rate)
+        self.assertEqual(qc_output["estimated_recombination_rate"],
+                         qc_stats.estimated_recombination_rate)
+        self.assertEqual(qc_output["gRNA1_distance_mean"],
+                         qc_stats.gRNA1_distance_mean)
+        self.assertEqual(qc_output["gRNA2_distance_mean"],
+                         qc_stats.gRNA2_distance_mean)
+        self.assertEqual(qc_output["gRNA1_distance_variance"],
+                         qc_stats.gRNA1_distance_variance)
+        self.assertEqual(qc_output["gRNA2_distance_variance"],
+                         qc_stats.gRNA2_distance_variance)
 
     def test_reverse_complement_all_inputs(self):
         args = cli._parse_args(["--fastq", THREE_READ_R1_PATH, THREE_READ_I1_PATH, THREE_READ_I2_PATH,

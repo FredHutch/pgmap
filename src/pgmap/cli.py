@@ -34,7 +34,7 @@ def get_counts(args: argparse.Namespace):
     if args.barcodes:
         barcodes = barcode_reader.read_barcodes(args.barcodes)
     else:
-        barcodes = {"A": "total"} # fake barcodes when user does not pass in barcodes
+        barcodes = {"A": "count"} # fake barcodes when user does not pass in barcodes
         trim_strategy = TrimStrategy(trim_strategy.gRNA1, trim_strategy.gRNA2, TrimCoordinate(len(args.fastq), 0, 1)) # create a fake trim coordinate
 
     if args.barcodes and args.barcode_revcomp:
@@ -85,7 +85,7 @@ def _parse_args(args: list[str]) -> argparse.Namespace:
                         help="Use the reverse complement of the library gRNA2 sequences when determining alignment.")
     # TODO support no barcodes?
     parser.add_argument("-b", "--barcodes", type=_check_file_exists, required=False,
-                        help="File containing sample barcodes including the barcode sequence and the sample id. If not included then we assume all reads in the fastqs belong to the same sample.")
+                        help="File containing sample barcodes including the barcode sequence and the sample id. If not included then assume all reads in the fastqs belong to the same sample.")
     parser.add_argument("--barcode-revcomp", action="store_true", required=False,
                         help="Use the reverse complement of the barcode sequences when determining alignment.")
     # TODO check can write to this path?

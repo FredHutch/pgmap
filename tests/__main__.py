@@ -25,7 +25,7 @@ THREE_READ_BARCODES_REVCOMP_PATH = "example-data/three-read-strategy/HeLa/screen
 
 TWO_READ_R1_PATH = "example-data/two-read-strategy/240123_VH01189_224_AAFGFNYM5/Undetermined_S0_R1_001_Sampled10k.fastq.gz"
 TWO_READ_I1_PATH = "example-data/two-read-strategy/240123_VH01189_224_AAFGFNYM5/Undetermined_S0_I1_001_Sampled10k.fastq.gz"
-TWO_READ_BARCODES_PATH = "example-data/two-read-strategy/240123_VH01189_224_AAFGFNYM5/barcode_ref_file_revcomp.txt"
+TWO_READ_BARCODES_PATH = "example-data/two-read-strategy/240123_VH01189_224_AAFGFNYM5/barcode_ref_file.txt"
 
 PGPEN_ANNOTATION_PATH = "example-data/pgPEN-library/paralog_pgRNA_annotations.txt"
 PGPEN_ANNOTATION_REVCOMP_PATH = "example-data/pgPEN-library/paralog_pgRNA_annotations_revcomp.txt"
@@ -858,7 +858,7 @@ class TestPgmap(unittest.TestCase):
                 grouped_paired_guide_counts[(gRNA1, gRNA2, "X")] += count
 
         file_counts = self.load_counts_from_output_file(
-            self.test_output_path, {"X": "total"})
+            self.test_output_path, {"X": "count"})
 
         self.assertGreater(len(file_counts), 0)
         self.assertGreaterEqual(len(file_counts), len(grouped_paired_guide_counts)) # not going to be equal as some barcodes can be rejected for errors

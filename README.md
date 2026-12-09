@@ -52,7 +52,7 @@ pgmap --help
 
 You'll need to declare four files (we have example data to work with):
 
-- Two sequencing reads files:
+- Sequencing reads files. (E.g. for the pgPEN libary and two read strategy):
   - I1 fastq file
   - R1 fastq file
 - Optionally, a barcodes file which says maps barcode sequences to sample ids.
@@ -136,6 +136,8 @@ Often the raw sequencing data includes regions of DNA outside of the guides. Tri
 While pgmap provides defaults for a two read and three read trimming strategy to use with pgPEN library screens, it is possible to configure a custom trim strategy using pgmap. A trim strategy is defined by a list of three trim coordinates corresponding to the gRNA1, gRNA2, and barcode locations separated by commas. The barcode location can be left out if not using barcodes. Each trim coordinate provide a file index zero indexing the location in the list provided in `--fastq`, an inclusive start index for the trim, and an exclusive end index for the trim. Each index should be separated by colons.
 
 For example if two fastqs were provided. The coordinate `1:1:4` would correspond to the second file as given in the order of `--fastq` and would trim to give the second through fourth base pair of the reads.
+
+In some cases, a single fastq can contain both gRNA1 and gRNA2. In this case the trim strategy can pull both both guides from a single read. For example: `0:1:21,0:44:64`.
 
 Here is a full example of the effects of trimming with the default `two-read` trim strategy of `0:0:20,1:1:21,1:160:166`.
 

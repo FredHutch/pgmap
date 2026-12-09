@@ -65,10 +65,10 @@ You'll need to declare four files (we have example data to work with):
 | - | - |
 | -f FASTQ [FASTQ ...], --fastq FASTQ [FASTQ ...] | Fastq files to count from, separated by space. Can optionally be gzipped. The order of these files corresponds to their index for the trim strategy. |
 | -l LIBRARY, --library LIBRARY | File containing annotated pgRNA information including the pgRNA id and both guide sequences. |
-| --gRNA1_revcomp | Use the reverse complement of the library gRNA1 sequences when determining alignment. |
-| --gRNA2_revcomp | Use the reverse complement of the library gRNA2 sequences when determining alignment. |
+| --gRNA1-revcomp | Use the reverse complement of the library gRNA1 sequences when determining alignment. |
+| --gRNA2-revcomp | Use the reverse complement of the library gRNA2 sequences when determining alignment. |
 | -b BARCODES, --barcodes BARCODES | File containing sample barcodes including the barcode sequence and the sample id. If not included then assume all reads in the fastqs belong to the same sample. |
-| --barcode_revcomp | Use the reverse complement of the barcode sequences when determining alignment. |
+| --barcode-revcomp | Use the reverse complement of the barcode sequences when determining alignment. |
 | -o OUTPUT, --output OUTPUT | Output file path to populate with the counts for each paired guide and sample. If not provided the counts will be output in STDOUT. |
 | -q QUALITY_CONTROL, --quality_control QUALITY_CONTROL | Quality control file path to populate with metadata and aggregate statistics about the data. If not provided quality control statistics will not be computed. |
 | --trim-strategy TRIM_STRATEGY | The trim strategy used to extract guides and barcodes. A custom trim strategy should be formatted as as comma separate list of trim coordinates for gRNA1, gRNA2, and optionally the sample barcode. Each trim coordinate should contain three zero indexed integers giving the file index relative to the order provided in --fastq, the inclusive start index of the trim, and the exclusive end index of the trim. The indices within the trim coordinate should be separated by colon. If a barcode file is not included, the barcode part of this strategy will be ignored. For convenience the options \"two-read\" and \"three-read\" map to default values \"0:0:20,1:1:21,1:160:166\" and \"0:0:20,1:1:21,2:0:6\" respectively. The two read strategy should have fastqs R1 and I1 in that order. The three read strategy should have fastqs R1, I1, and I2 in that order. |

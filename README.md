@@ -188,7 +188,7 @@ The following quality control statistics are computed:
 | barcode_mismatch_rate (float) | The rate at which barcode candidates do not match a library barcode allowing error tolerances. |
 | estimated_recombination_rate (float) | The rate at which gRNA1 and gRNA2 candidates are aligned, but the combination of gRNA1 and gRNA2 is not a valid pairing from the library. |
 | gRNA1_distance_mean (float) | The mean distance that accepted gRNA1 candidates vary from the closest library gRNA1. |
-| gRNA2_distance_mean (float) | The mean distance that accepted gRNA1 candidates vary from the closest library gRNA2. |
+| gRNA2_distance_mean (float) | The mean distance that accepted gRNA2 candidates vary from the closest library gRNA2. |
 | barcode_distance_mean (float) | The mean distance that accepted barcode candidates vary from the closest reference barcode. |
 | gRNA1_distance_variance (float) | The variance of the distances that accepted gRNA1 candidates vary from the closest library gRNA1. |
 | gRNA2_distance_variance (float) | The variances of the distances that accepted gRNA2 candidates vary from the closest library gRNA2. |
